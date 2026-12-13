@@ -1,0 +1,25 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kaptain-dev-fixtures
+  namespace: kaptain-system
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, create, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kaptain-dev-fixtures
+  namespace: kaptain-system
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+subjects:
+  - kind: ServiceAccount
+    name: kaptain-dev
+    namespace: kaptain-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kaptain-dev-fixtures

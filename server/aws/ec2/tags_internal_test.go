@@ -40,3 +40,20 @@ func TestDeleteTagKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestNetworkingTagWildcards(t *testing.T) {
+	tags := map[string]string{"kaptain.sh/discovery": "dev/team-a", "env": "prod"}
+	for _, tc := range []struct {
+		name, value string
+		want        bool
+	}{
+		{"tag:kaptain.sh/discovery", "dev/*", true},
+		{"tag:kaptain.sh/discovery", "dev/team-?", true},
+		{"tag:kaptain.sh/discovery", "prod*", false},
+		{"tag-key", "kaptain.sh/*", true},
+	} {
+		if got, known := tagFilterMatch(tc.name, []string{tc.value}, tags); !known || got != tc.want {
+			t.Errorf("%s=%s: matched=%v known=%v", tc.name, tc.value, got, known)
+		}
+	}
+}

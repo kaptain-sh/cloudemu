@@ -1,0 +1,5 @@
+# Synthetic AWS resources seeded by dev.sh up.
+vpcCIDR: 10.77.0.0/16
+subnetCIDR: 10.77.1.0/24
+rootVolumeSizeGiB: 20
+eksVersion: "1.34"

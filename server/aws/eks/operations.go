@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"math"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/stackshy/cloudemu/v2/internal/pagination"
@@ -768,6 +769,11 @@ func scalingFromJSON(s *nodegroupScalingConfigJSON) (cfg *eksdriver.NodegroupSca
 	}, true
 }
 
+const (
+	externalEndpointEnv = "CLOUDEMU_EKS_CLUSTER_ENDPOINT"
+	externalCAEnv       = "CLOUDEMU_EKS_CLUSTER_CA"
+)
+
 func toClusterJSON(c *eksdriver.Cluster) clusterJSON {
 	out := clusterJSON{
 		Name:            c.Name,
@@ -801,6 +807,13 @@ func toClusterJSON(c *eksdriver.Cluster) clusterJSON {
 	out.KubernetesNetworkConfig = networkConfigToJSON(c.NetworkConfig)
 	out.Logging = loggingToJSON(c.Logging)
 	out.AccessConfig = accessConfigToJSON(c.AccessConfig)
+
+	// Only override the response when the lab supplies both values.
+	endpoint, ca := os.Getenv(externalEndpointEnv), os.Getenv(externalCAEnv)
+	if endpoint != "" && ca != "" {
+		out.Endpoint = endpoint
+		out.CertificateAuthority = &certificate{Data: ca}
+	}
 
 	return out
 }

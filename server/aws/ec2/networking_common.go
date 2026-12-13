@@ -3,6 +3,7 @@ package ec2
 import (
 	"encoding/xml"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -103,10 +104,10 @@ func tagFilterMatch(name string, values []string, tags map[string]string) (match
 	switch {
 	case strings.HasPrefix(name, tagFilterPrefix):
 		v, ok := tags[strings.TrimPrefix(name, tagFilterPrefix)]
-		return ok && containsString(values, v), true
+		return ok && matchesTagValue(values, v), true
 	case name == filterTagKey:
 		for k := range tags {
-			if containsString(values, k) {
+			if matchesTagValue(values, k) {
 				return true, true
 			}
 		}
@@ -115,6 +116,21 @@ func tagFilterMatch(name string, values []string, tags map[string]string) (match
 	default:
 		return false, false
 	}
+}
+
+// EC2 tag filters support * and ?, including across '/' in tag values.
+func matchesTagValue(patterns []string, value string) bool {
+	for _, pattern := range patterns {
+		pattern = regexp.QuoteMeta(pattern)
+		pattern = strings.ReplaceAll(pattern, `\*`, ".*")
+		pattern = strings.ReplaceAll(pattern, `\?`, ".")
+
+		if matched, _ := regexp.MatchString("(?s)^"+pattern+"$", value); matched {
+			return true
+		}
+	}
+
+	return false
 }
 
 // stripCodePrefix removes the internal "<Code>: " routing marker some driver

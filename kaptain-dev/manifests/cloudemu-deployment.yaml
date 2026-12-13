@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kaptain-dev-cloudemu
+  namespace: kaptain-system
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: kaptain-dev-cloudemu}
+  template:
+    metadata:
+      labels: {app: kaptain-dev-cloudemu, kaptain.sh/dev-cluster: __CLUSTER__}
+    spec:
+      nodeSelector: {node-role.kubernetes.io/control-plane: ""}
+      tolerations: [{operator: Exists}]
+      containers:
+        - name: cloudemu
+          image: __IMAGE__
+          imagePullPolicy: Never
+          command: [cloudemu]
+          args: [serve, --providers=aws, --host=0.0.0.0, --k8s-port=, --region=__REGION__]
+          env:
+            - name: CLOUDEMU_EKS_CLUSTER_ENDPOINT
+              value: https://kubernetes.default.svc
+            - name: CLOUDEMU_EKS_CLUSTER_CA
+              valueFrom:
+                configMapKeyRef: {name: kaptain-dev-cluster, key: certificate-authority}
+          ports: [{name: aws, containerPort: 4566}]
+          readinessProbe:
+            httpGet: {path: /_cloudemu/health, port: aws}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}

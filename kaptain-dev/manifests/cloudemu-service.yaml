@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kaptain-dev-cloudemu
+  namespace: kaptain-system
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+spec:
+  selector: {app: kaptain-dev-cloudemu}
+  ports:
+    - name: aws
+      port: 4566

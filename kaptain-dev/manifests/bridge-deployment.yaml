@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kaptain-dev-bridge
+  namespace: kaptain-system
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: kaptain-dev-bridge}
+  template:
+    metadata:
+      labels: {app: kaptain-dev-bridge, kaptain.sh/dev-cluster: __CLUSTER__}
+    spec:
+      serviceAccountName: kaptain-dev
+      nodeSelector: {node-role.kubernetes.io/control-plane: ""}
+      tolerations: [{operator: Exists}]
+      containers:
+        - name: bridge
+          image: __IMAGE__
+          imagePullPolicy: Never
+          args: [--cluster=__CLUSTER__, --region=__REGION__]
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
