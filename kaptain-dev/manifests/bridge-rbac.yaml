@@ -1,0 +1,23 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kaptain-dev-bridge
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+rules:
+  - apiGroups: [""]
+    resources: [nodes, nodes/status]
+    verbs: [get, list, create, patch, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kaptain-dev-bridge
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+subjects:
+  - kind: ServiceAccount
+    name: kaptain-dev
+    namespace: kaptain-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kaptain-dev-bridge

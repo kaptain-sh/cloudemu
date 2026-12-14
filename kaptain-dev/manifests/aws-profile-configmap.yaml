@@ -1,0 +1,16 @@
+# Local development only. Mount this ConfigMap at the application's ~/.aws.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kaptain-dev-aws-profile
+  namespace: kaptain-system
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+data:
+  config: |
+    [default]
+    region = __REGION__
+    endpoint_url = http://kaptain-dev-cloudemu.kaptain-system.svc:4566
+  credentials: |
+    [default]
+    aws_access_key_id = testing
+    aws_secret_access_key = testing
