@@ -36,6 +36,8 @@ func (h *Handler) routeMetadata(w http.ResponseWriter, r *http.Request, action s
 	switch action {
 	case "DescribeRegions":
 		h.describeRegions(w, r)
+	case "DescribeInstanceTypeOfferings":
+		h.describeInstanceTypeOfferings(w, r)
 	case "DescribeInstanceTypes":
 		h.describeInstanceTypes(w, r)
 	case "ModifyInstanceMetadataOptions":

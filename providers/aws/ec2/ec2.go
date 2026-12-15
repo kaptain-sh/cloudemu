@@ -1,6 +1,7 @@
 package ec2
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/md5" //nolint:gosec // AWS defines imported key-pair fingerprints as MD5 digests of the public key
@@ -176,6 +177,9 @@ type instanceData struct {
 	ID           string
 	ImageID      string
 	InstanceType string
+
+	availabilityZone string
+	lifecycle        string
 	// State is the readable instance state. The authoritative transition
 	// validator is m.sm (internal/statemachine, itself locked); State is the
 	// synchronized mirror rendered by Describe, and is only ever written under
@@ -500,7 +504,13 @@ func toInstance(d *instanceData, hidden bool, now time.Time) driver.Instance {
 		iamProfile = &p
 	}
 
+	var zones []string
+	if d.availabilityZone != "" {
+		zones = []string{d.availabilityZone}
+	}
+
 	return driver.Instance{
+		Zones: zones, Priority: d.lifecycle,
 		ID: d.ID, ImageID: d.ImageID, InstanceType: d.InstanceType, State: d.settle.Observe(now, d.State),
 		PrivateIP: d.PrivateIP, PublicIP: d.PublicIP, SubnetID: d.SubnetID, VPCID: d.VPCID,
 		SecurityGroups: sg, Tags: tags, LaunchTime: d.LaunchTime,
@@ -656,6 +666,39 @@ func (m *Mock) runInstancesIdempotent(ctx context.Context, cfg driver.InstanceCo
 	return results, err
 }
 
+func (m *Mock) newInstanceData(
+	cfg *driver.InstanceConfig, reservationID, subnetID, vpcID, subnetCIDR string, iamProfile *driver.IamInstanceProfile,
+) *instanceData {
+	inst := &instanceData{
+		ID: idgen.GenerateID("i-"), ImageID: cfg.ImageID, InstanceType: cfg.InstanceType,
+		State: compute.StatePending, PrivateIP: m.allocatePrivateIP(subnetID, subnetCIDR),
+		SubnetID: subnetID, VPCID: vpcID,
+		SecurityGroups: copyStrings(cfg.SecurityGroups), Tags: copyTags(cfg.Tags),
+		LaunchTime:         m.opts.Clock.Now().UTC().Format("2006-01-02T15:04:05Z"),
+		sourceDestCheck:    true,
+		reservationID:      reservationID,
+		keyName:            cfg.KeyName,
+		userData:           cfg.UserData,
+		monitoring:         monitoringDisabled,
+		metadataOptions:    defaultMetadataOptions(),
+		iamInstanceProfile: iamProfile,
+	}
+
+	if len(cfg.Zones) > 0 {
+		inst.availabilityZone = cfg.Zones[0]
+	}
+
+	if strings.EqualFold(cfg.Priority, "spot") {
+		inst.lifecycle = "spot"
+	}
+
+	if cfg.Managed {
+		inst.Operator = &operatorData{Managed: true, Principal: cfg.Principal}
+	}
+
+	return inst
+}
+
 // launchInstances does the actual provisioning for RunInstances once count and
 // idempotency have already been validated.
 //
@@ -689,35 +732,8 @@ func (m *Mock) launchInstances(ctx context.Context, cfg driver.InstanceConfig, c
 	created := make([]*instanceData, 0, count)
 
 	for i := 0; i < count; i++ {
-		id := idgen.GenerateID("i-")
-
-		tags := make(map[string]string, len(cfg.Tags))
-
-		for k, v := range cfg.Tags {
-			tags[k] = v
-		}
-
-		sg := make([]string, len(cfg.SecurityGroups))
-		copy(sg, cfg.SecurityGroups)
-
-		inst := &instanceData{
-			ID: id, ImageID: cfg.ImageID, InstanceType: cfg.InstanceType,
-			State: compute.StatePending, PrivateIP: m.allocatePrivateIP(subnetID, subnetCIDR),
-			SubnetID: subnetID, VPCID: vpcID,
-			SecurityGroups: sg, Tags: tags,
-			LaunchTime:         m.opts.Clock.Now().UTC().Format("2006-01-02T15:04:05Z"),
-			sourceDestCheck:    true,
-			reservationID:      reservationID,
-			keyName:            cfg.KeyName,
-			userData:           cfg.UserData,
-			monitoring:         monitoringDisabled,
-			metadataOptions:    defaultMetadataOptions(),
-			iamInstanceProfile: iamProfile,
-		}
-
-		if cfg.Managed {
-			inst.Operator = &operatorData{Managed: true, Principal: cfg.Principal}
-		}
+		inst := m.newInstanceData(&cfg, reservationID, subnetID, vpcID, subnetCIDR, iamProfile)
+		id, sg := inst.ID, inst.SecurityGroups
 
 		// Back the instance with a real compute engine when one is configured.
 		// The engine runs the decoded UserData as the boot script and may
@@ -771,7 +787,7 @@ func (m *Mock) launchInstances(ctx context.Context, cfg driver.InstanceConfig, c
 		// data volumes) as real volume resources attached to it, so
 		// DescribeVolumes / DescribeInstances report the backing disks real EC2
 		// creates at launch, and TerminateInstances can honor DeleteOnTermination.
-		m.materializeInstanceVolumes(cfg, id)
+		m.materializeInstanceVolumes(cfg, inst)
 	}
 
 	// Publish pending -> running only once the whole batch launched, so a
@@ -793,8 +809,8 @@ func (m *Mock) launchInstances(ctx context.Context, cfg driver.InstanceConfig, c
 // no boot mapping, matching real EC2, where every instance has a root volume.
 //
 //nolint:gocritic // hugeParam: cfg mirrors the launchInstances signature.
-func (m *Mock) materializeInstanceVolumes(cfg driver.InstanceConfig, instanceID string) {
-	az := m.opts.Region + "a"
+func (m *Mock) materializeInstanceVolumes(cfg driver.InstanceConfig, inst *instanceData) {
+	az := cmp.Or(inst.availabilityZone, m.opts.Region+"a")
 	now := m.opts.Clock.Now().UTC().Format("2006-01-02T15:04:05Z")
 
 	bootCreated := false
@@ -820,11 +836,11 @@ func (m *Mock) materializeInstanceVolumes(cfg driver.InstanceConfig, instanceID 
 			volType = defaultVolumeType
 		}
 
-		m.createAttachedVolume(instanceID, device, volType, size, bdm.AutoDelete, az, now)
+		m.createAttachedVolume(inst.ID, device, volType, size, bdm.AutoDelete, az, now)
 	}
 
 	if !bootCreated {
-		m.createAttachedVolume(instanceID, defaultRootDeviceName, defaultVolumeType, imageRootDeviceSize, true, az, now)
+		m.createAttachedVolume(inst.ID, defaultRootDeviceName, defaultVolumeType, imageRootDeviceSize, true, az, now)
 	}
 }
 
@@ -1352,8 +1368,7 @@ func instanceFilterMatch(inst *instanceData, f driver.DescribeFilter, now time.T
 // instance value it selects, and reports whether the name is one the emulator
 // models. The derived private-dns-name/availability-zone/architecture values
 // mirror what the wire layer renders so a filter agrees with the described
-// instance; instance-lifecycle is empty because the emulator launches only
-// on-demand instances (so spot/scheduled never match).
+// instance. On-Demand instances have an empty instance-lifecycle.
 func instanceFilterField(inst *instanceData, name string, now time.Time) (field string, known bool) {
 	// Filter on the observed state so instance-state-name agrees with the state
 	// Describe renders (both go through the settle overlay under AsyncSettle).
@@ -1368,9 +1383,9 @@ func instanceFilterField(inst *instanceData, name string, now time.Time) (field 
 		"private-dns-name":    privateDNSNameFor(inst.PrivateIP),
 		"key-name":            inst.keyName,
 		"reservation-id":      inst.reservationID,
-		"availability-zone":   instanceZone,
+		"availability-zone":   cmp.Or(inst.availabilityZone, instanceZone),
 		"architecture":        instanceArchitecture,
-		"instance-lifecycle":  "",
+		"instance-lifecycle":  inst.lifecycle,
 	}
 
 	v, ok := byName[name]
@@ -1378,10 +1393,7 @@ func instanceFilterField(inst *instanceData, name string, now time.Time) (field 
 	return v, ok
 }
 
-// instanceZone and instanceArchitecture are the fixed placement zone and CPU
-// architecture the emulator reports for every EC2 instance; they mirror the
-// values the wire layer renders (defaultZone / archX86) so a filter on them
-// agrees with DescribeInstances output.
+// Default placement and architecture match the EC2 wire response.
 const (
 	instanceZone         = "us-east-1a"
 	instanceArchitecture = "x86_64"
@@ -1807,9 +1819,7 @@ func (m *Mock) AttachVolume(_ context.Context, volumeID, instanceID, device stri
 			instanceID, state)
 	}
 
-	// Instances aren't placed in an explicit zone here, so they occupy the
-	// region's default zone, which is what CreateVolume also defaults to.
-	instZone := m.opts.Region + "a"
+	instZone := cmp.Or(inst.availabilityZone, m.opts.Region+"a")
 
 	// Atomic check-and-set: the "is this volume available?" test and the "mark
 	// it attached" write happen together under the store lock, so two concurrent

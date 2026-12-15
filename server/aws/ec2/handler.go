@@ -49,19 +49,21 @@ type Handler struct {
 	// billing instrument, so no compute-driver method backs it). It is always
 	// initialized, so the RI actions work even when the handler is built without
 	// a clock/region (falling back to the real clock and a default region).
-	ri *riStore
+	ri     *riStore
+	fleets fleetCache
 }
 
 // Option configures optional Handler behavior. Options are additive and
 // backward-compatible: existing New(c, v, accountID) callers keep working
-// unchanged, and only the wire server passes clock/region for deterministic
-// Reserved Instance timelines.
+// unchanged, and the wire server supplies the emulator clock and region.
 type Option func(*Handler)
 
-// WithClock sets the clock driving the Reserved Instance queued/active/retired
-// timeline (nil = real clock). Tests inject a config.FakeClock for determinism.
+// WithClock drives Reserved Instance timelines and fleet client token expiry.
 func WithClock(clock config.Clock) Option {
-	return func(h *Handler) { h.ri.clock = clockOrReal(clock) }
+	return func(h *Handler) {
+		h.ri.clock = clockOrReal(clock)
+		h.fleets.clock = h.ri.clock
+	}
 }
 
 // WithRegion sets the region tagging purchased reservations and the RI
@@ -90,6 +92,7 @@ func New(c computedriver.Compute, v netdriver.Networking, accountID string, opts
 		vpc:       v,
 		accountID: accountID,
 		ri:        newRIStore("", nil),
+		fleets:    fleetCache{clock: config.RealClock{}, entries: make(map[string]*fleetRequest)},
 	}
 
 	for _, opt := range opts {
@@ -386,6 +389,8 @@ func (h *Handler) routeAutoScaling(w http.ResponseWriter, r *http.Request, actio
 // driver. Returns true if the action was handled.
 func (h *Handler) routeInstances(w http.ResponseWriter, r *http.Request, action string) bool {
 	switch action {
+	case "CreateFleet":
+		h.createFleet(w, r)
 	case "RunInstances":
 		h.runInstances(w, r)
 	case "DescribeInstances":

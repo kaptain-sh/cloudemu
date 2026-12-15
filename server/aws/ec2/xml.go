@@ -161,6 +161,7 @@ type instanceXML struct {
 	// aws-sdk-go-v2/terraform-provider-aws read the top-level field, not
 	// the nested networkInterfaceSet entry.
 	SourceDestCheck     bool                     `xml:"sourceDestCheck"`
+	InstanceLifecycle   string                   `xml:"instanceLifecycle,omitempty"`
 	AmiLaunchIndex      int                      `xml:"amiLaunchIndex"`
 	Architecture        string                   `xml:"architecture,omitempty"`
 	RootDeviceType      string                   `xml:"rootDeviceType,omitempty"`

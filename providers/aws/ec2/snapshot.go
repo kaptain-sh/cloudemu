@@ -52,6 +52,8 @@ type instanceSnapshot struct {
 	ID                    string                     `json:"id"`
 	ImageID               string                     `json:"imageId,omitempty"`
 	InstanceType          string                     `json:"instanceType,omitempty"`
+	AvailabilityZone      string                     `json:"availabilityZone,omitempty"`
+	Lifecycle             string                     `json:"lifecycle,omitempty"`
 	State                 string                     `json:"state,omitempty"`
 	PrivateIP             string                     `json:"privateIp,omitempty"`
 	PublicIP              string                     `json:"publicIp,omitempty"`
@@ -119,6 +121,7 @@ func (m *Mock) snapshotInstances() map[string]*instanceSnapshot {
 		d.mu.Lock()
 		out[id] = &instanceSnapshot{
 			ID: d.ID, ImageID: d.ImageID, InstanceType: d.InstanceType, State: d.State,
+			AvailabilityZone: d.availabilityZone, Lifecycle: d.lifecycle,
 			PrivateIP: d.PrivateIP, PublicIP: d.PublicIP, SubnetID: d.SubnetID, VPCID: d.VPCID,
 			SecurityGroups: d.SecurityGroups, Tags: d.Tags, LaunchTime: d.LaunchTime, Operator: d.Operator,
 			EngineBacked: d.engineBacked, DisableAPITermination: d.disableAPITermination,
@@ -238,6 +241,7 @@ func (m *Mock) restoreInstances(instances map[string]*instanceSnapshot) {
 	for id, s := range instances {
 		m.instances.Set(id, &instanceData{
 			ID: s.ID, ImageID: s.ImageID, InstanceType: s.InstanceType, State: s.State,
+			availabilityZone: s.AvailabilityZone, lifecycle: s.Lifecycle,
 			PrivateIP: s.PrivateIP, PublicIP: s.PublicIP, SubnetID: s.SubnetID, VPCID: s.VPCID,
 			SecurityGroups: s.SecurityGroups, Tags: s.Tags, LaunchTime: s.LaunchTime, Operator: s.Operator,
 			engineBacked: s.EngineBacked, disableAPITermination: s.DisableAPITermination,

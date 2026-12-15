@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	cerrors "github.com/stackshy/cloudemu/v2/errors"
 	"github.com/stackshy/cloudemu/v2/server/wire/awsquery"
@@ -99,7 +100,7 @@ type getLaunchTemplateDataResponseXML struct {
 func (h *Handler) createLaunchTemplate(w http.ResponseWriter, r *http.Request) {
 	cfg := computedriver.LaunchTemplateConfig{
 		Name:               r.Form.Get("LaunchTemplateName"),
-		InstanceConfig:     parseLaunchTemplateData(r.Form, "LaunchTemplateData"),
+		InstanceConfig:     h.parseLaunchTemplateData(r),
 		Tags:               mergeTagSpecs(awsquery.TagSpecs(r.Form), "launch-template"),
 		VersionDescription: r.Form.Get("VersionDescription"),
 	}
@@ -223,7 +224,7 @@ func (h *Handler) createLaunchTemplateVersion(w http.ResponseWriter, r *http.Req
 		ID:                 r.Form.Get("LaunchTemplateId"),
 		SourceVersion:      r.Form.Get("SourceVersion"),
 		VersionDescription: r.Form.Get("VersionDescription"),
-		InstanceConfig:     parseLaunchTemplateData(r.Form, "LaunchTemplateData"),
+		InstanceConfig:     h.parseLaunchTemplateData(r),
 	})
 	if err != nil {
 		writeLaunchTemplateErr(w, err)
@@ -296,21 +297,34 @@ func (h *Handler) getLaunchTemplateData(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// parseLaunchTemplateData reads the LaunchTemplateData.* parameter group into an
-// InstanceConfig. prefix is "LaunchTemplateData".
-func parseLaunchTemplateData(form url.Values, prefix string) computedriver.InstanceConfig {
-	return computedriver.InstanceConfig{
-		ImageID:      form.Get(prefix + ".ImageId"),
-		InstanceType: form.Get(prefix + ".InstanceType"),
-		KeyName:      form.Get(prefix + ".KeyName"),
-		SubnetID:     form.Get(prefix + ".SubnetId"),
-		// UserData arrives base64-encoded, same as RunInstances' UserData param;
-		// decode it so a template-launched instance stores the same raw content
-		// an explicit RunInstances call would, and GetLaunchTemplateData/
-		// DescribeLaunchTemplateVersions can re-encode it consistently.
-		UserData:       decodeUserData(form.Get(prefix + ".UserData")),
-		SecurityGroups: awsquery.ListStrings(form, prefix+".SecurityGroupId"),
+// Launch template data uses the same fields as RunInstances, nested one level deeper.
+func (h *Handler) parseLaunchTemplateData(r *http.Request) computedriver.InstanceConfig {
+	form := make(url.Values)
+
+	for key, values := range r.Form {
+		if field, ok := strings.CutPrefix(key, "LaunchTemplateData."); ok {
+			form[field] = values
+		}
 	}
+
+	var cfg computedriver.InstanceConfig
+
+	applyRunInstancesForm(&cfg, form)
+
+	// A template can specify the subnet and security groups on its primary ENI.
+	if subnet := form.Get("NetworkInterface.1.SubnetId"); subnet != "" {
+		cfg.SubnetID = subnet
+	}
+
+	if groups := awsquery.ListStrings(form, "NetworkInterface.1.SecurityGroupId"); len(groups) > 0 {
+		cfg.SecurityGroups = groups
+	}
+
+	if len(awsquery.CollectIndices(form, "BlockDeviceMapping")) > 0 {
+		cfg.BlockDeviceMappings = h.parseRunBlockDeviceMappings(r.Context(), form, cfg.ImageID)
+	}
+
+	return cfg
 }
 
 func toLaunchTemplateXML(lt *computedriver.LaunchTemplate) launchTemplateXML {

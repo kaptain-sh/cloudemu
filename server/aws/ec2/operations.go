@@ -1,6 +1,7 @@
 package ec2
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"net/http"
@@ -84,7 +85,10 @@ func (h *Handler) runInstances(w http.ResponseWriter, r *http.Request) {
 	}
 
 	applyRunInstancesForm(&cfg, form)
-	cfg.BlockDeviceMappings = h.parseRunBlockDeviceMappings(r.Context(), form, cfg.ImageID)
+
+	if len(cfg.BlockDeviceMappings) == 0 || len(awsquery.CollectIndices(form, "BlockDeviceMapping")) > 0 {
+		cfg.BlockDeviceMappings = h.parseRunBlockDeviceMappings(r.Context(), form, cfg.ImageID)
+	}
 
 	instances, err := h.compute.RunInstances(r.Context(), cfg, count)
 	if err != nil {
@@ -126,9 +130,21 @@ func (h *Handler) launchTemplateBaseConfig(ctx context.Context, form url.Values)
 		return computedriver.InstanceConfig{}, nil
 	}
 
-	version := form.Get("LaunchTemplate.Version")
+	version := cmp.Or(form.Get("LaunchTemplate.Version"), "$Default")
+
+	ver, err := resolveLaunchTemplateVersion(ctx, versioner, name, id, version)
+	if err != nil {
+		return computedriver.InstanceConfig{}, err
+	}
+
+	return ver.InstanceConfig, nil
+}
+
+func resolveLaunchTemplateVersion(
+	ctx context.Context, versioner computedriver.LaunchTemplateVersioner, name, id, version string,
+) (*computedriver.LaunchTemplateVersion, error) {
 	if version == "" {
-		version = "$Default"
+		return nil, newInvalidParameterErr("LaunchTemplateSpecification.Version is required")
 	}
 
 	versions, err := versioner.DescribeLaunchTemplateVersions(ctx, computedriver.DescribeLaunchTemplateVersionsInput{
@@ -137,15 +153,15 @@ func (h *Handler) launchTemplateBaseConfig(ctx context.Context, form url.Values)
 		Versions: []string{version},
 	})
 	if err != nil {
-		return computedriver.InstanceConfig{}, err
+		return nil, err
 	}
 
 	if len(versions) == 0 {
-		return computedriver.InstanceConfig{}, cerrors.Newf(cerrors.NotFound,
+		return nil, cerrors.Newf(cerrors.NotFound,
 			"launch template version %q not found", version)
 	}
 
-	return versions[0].InstanceConfig, nil
+	return &versions[0], nil
 }
 
 // applyRunInstancesForm overlays the explicit RunInstances request parameters
@@ -921,6 +937,7 @@ func instanceXMLFor(
 		InstanceID:         inst.ID,
 		ImageID:            inst.ImageID,
 		InstanceType:       inst.InstanceType,
+		InstanceLifecycle:  inst.Priority,
 		State:              instanceState{Code: stateCode(inst.State), Name: inst.State},
 		LaunchTime:         inst.LaunchTime,
 		SubnetID:           inst.SubnetID,
