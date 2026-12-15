@@ -66,23 +66,25 @@ type describeAZResponseXML struct {
 // rather than served from a fixed table, so any region a caller uses behaves
 // consistently instead of only the ones someone remembered to enumerate.
 func (h *Handler) describeAvailabilityZones(w http.ResponseWriter, r *http.Request) {
-	region := regionFromRequest(r)
+	awsquery.WriteXMLResponse(w, describeAZResponseXML{
+		Xmlns:            awsquery.Namespace,
+		RequestID:        awsquery.RequestID,
+		AvailabilityZone: availabilityZones(regionFromRequest(r)),
+	})
+}
 
+func availabilityZones(region string) []availabilityZoneXML {
 	zones := make([]availabilityZoneXML, 0, azCount)
 
 	for i := range azCount {
-		suffix := string(rune('a' + i))
+		name := region + string(rune('a'+i))
 		zones = append(zones, availabilityZoneXML{
-			ZoneName:   region + suffix,
-			ZoneID:     region + "-az" + string(rune('1'+i)),
+			ZoneName:   name,
+			ZoneID:     zoneIDFor(name),
 			State:      "available",
 			RegionName: region,
 		})
 	}
 
-	awsquery.WriteXMLResponse(w, describeAZResponseXML{
-		Xmlns:            awsquery.Namespace,
-		RequestID:        awsquery.RequestID,
-		AvailabilityZone: zones,
-	})
+	return zones
 }

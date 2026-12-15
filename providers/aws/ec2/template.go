@@ -240,6 +240,15 @@ func mergeInstanceConfig(base, override driver.InstanceConfig) driver.InstanceCo
 		out.SecurityGroups = override.SecurityGroups
 	}
 
+	if override.IamInstanceProfileName != "" || override.IamInstanceProfileARN != "" {
+		out.IamInstanceProfileName = override.IamInstanceProfileName
+		out.IamInstanceProfileARN = override.IamInstanceProfileARN
+	}
+
+	if len(override.BlockDeviceMappings) > 0 {
+		out.BlockDeviceMappings = override.BlockDeviceMappings
+	}
+
 	if len(override.Tags) > 0 {
 		out.Tags = override.Tags
 	}

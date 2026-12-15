@@ -310,16 +310,6 @@ const defaultVPCCIDR = "172.31.0.0/16"
 //nolint:gochecknoglobals // read-only seed data, never mutated after init
 var defaultSubnetCIDRs = []string{"172.31.0.0/20", "172.31.16.0/20", "172.31.32.0/20"}
 
-// defaultSubnetAZs names the zones the seeded default subnets land in.
-// cloudemu models a single implicit account/region per Mock rather than
-// partitioning state by region, and "us-east-1" is the fallback region already
-// used wherever a caller's request carries no explicit one (see
-// server/aws/ec2's regionFromRequest), so the default subnets reuse that
-// region's zone names for consistency with the rest of the emulator.
-//
-//nolint:gochecknoglobals // read-only seed data, never mutated after init
-var defaultSubnetAZs = []string{"us-east-1a", "us-east-1b", "us-east-1c"}
-
 // seedDefaultVPC gives the account/region its default VPC, matching what every
 // real AWS account has from creation: a 172.31.0.0/16 VPC with default=true,
 // one /20 default subnet per AZ (mapPublicIpOnLaunch on), a default security
@@ -348,13 +338,18 @@ func (m *Mock) seedDefaultVPC() {
 	m.createDefaultNetworkACL(vpcID)
 	rtID := m.createMainRouteTable(vpcID, defaultVPCCIDR)
 
+	region := config.DefaultRegion
+	if m.opts != nil && m.opts.Region != "" {
+		region = m.opts.Region
+	}
+
 	for i, cidr := range defaultSubnetCIDRs {
 		subID := idgen.GenerateID("subnet-")
 		m.subnets.Set(subID, &subnetData{
 			ID:                  subID,
 			VPCID:               vpcID,
 			CIDRBlock:           cidr,
-			AvailabilityZone:    defaultSubnetAZs[i],
+			AvailabilityZone:    region + string(rune('a'+i)),
 			State:               stateAvailable,
 			Tags:                map[string]string{},
 			MapPublicIPOnLaunch: true,
