@@ -2,8 +2,11 @@ package iam_test
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
+	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -73,6 +76,30 @@ func newClient(t *testing.T) *iam.Client {
 	return iam.NewFromConfig(cfg, func(o *iam.Options) {
 		o.BaseEndpoint = aws.String(ts.URL)
 	})
+}
+
+// The Go SDK accepts either root element, so verify the AWS Query envelope directly.
+func TestMissingInstanceProfileErrorResponse(t *testing.T) {
+	srv := awsserver.New(awsserver.Drivers{IAM: cloudemu.NewAWS().IAM})
+	req := iamForm(url.Values{
+		"Action":              {"GetInstanceProfile"},
+		"InstanceProfileName": {"missing"},
+	})
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	var body struct {
+		XMLName   xml.Name `xml:"ErrorResponse"`
+		Code      string   `xml:"Error>Code"`
+		Type      string   `xml:"Error>Type"`
+		RequestID string   `xml:"RequestId"`
+	}
+	if err := xml.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Code != http.StatusNotFound || body.Code != "NoSuchEntity" || body.Type != "Sender" || body.RequestID == "" {
+		t.Fatalf("unexpected IAM error: %d %s", rec.Code, rec.Body)
+	}
 }
 
 // TestSDKIAMNoSuchEntityIsTyped locks in the wire shape of the not-found
