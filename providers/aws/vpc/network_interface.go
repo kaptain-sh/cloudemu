@@ -75,7 +75,7 @@ func (m *Mock) CreateNetworkInterface(
 		return nil, errors.Newf(errors.NotFound, "InvalidSubnetID.NotFound: subnet %q not found", subnetID)
 	}
 
-	id := idgen.GenerateID("eni-")
+	id := idgen.EC2ID("eni-")
 	eni := &eniData{
 		ID:       id,
 		VPCID:    sub.VPCID,
@@ -120,13 +120,13 @@ func (m *Mock) CreatePrimaryNetworkInterface(_ context.Context, instanceID, subn
 		return errors.Newf(errors.NotFound, "InvalidSubnetID.NotFound: subnet %q not found", subnetID)
 	}
 
-	id := idgen.GenerateID("eni-")
+	id := idgen.EC2ID("eni-")
 	eni := &eniData{
 		ID:                  id,
 		VPCID:               sub.VPCID,
 		SubnetID:            subnetID,
 		Status:              ENIStatusInUse,
-		AttachmentID:        idgen.GenerateID("eni-attach-"),
+		AttachmentID:        idgen.EC2ID("eni-attach-"),
 		InstanceID:          instanceID,
 		DeviceIndex:         primaryDeviceIndex,
 		Description:         primaryENIDescription,
@@ -238,7 +238,7 @@ func (m *Mock) AttachNetworkInterface(
 			networkInterfaceID, eni.InstanceID)
 	}
 
-	attachmentID := idgen.GenerateID("eni-attach-")
+	attachmentID := idgen.EC2ID("eni-attach-")
 	eni.AttachmentID = attachmentID
 	eni.InstanceID = instanceID
 	eni.DeviceIndex = deviceIndex
@@ -386,14 +386,14 @@ func mockMAC(seed string) string {
 // a VPC must drain these before the VPC delete is accepted, so the emulator
 // has to actually hold one rather than report an empty set.
 func (m *Mock) attachManagedENI(vpcID, subnetID, description string) *eniData {
-	id := idgen.GenerateID("eni-")
+	id := idgen.EC2ID("eni-")
 
 	eni := &eniData{
 		ID:           id,
 		VPCID:        vpcID,
 		SubnetID:     subnetID,
 		Status:       ENIStatusInUse,
-		AttachmentID: idgen.GenerateID("eni-attach-"),
+		AttachmentID: idgen.EC2ID("eni-attach-"),
 		Description:  description,
 	}
 	m.enis.Set(id, eni)

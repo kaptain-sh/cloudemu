@@ -3,6 +3,7 @@ package idgen
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
 	"hash/fnv"
 	"sync/atomic"
@@ -122,9 +123,23 @@ func AdvanceTo(n uint64) {
 	}
 }
 
-// GenerateID generates an ID with the given prefix (e.g., "i-", "vpc-", "sg-").
+// GenerateID generates a short ID with the given prefix.
 func GenerateID(prefix string) string {
 	return fmt.Sprintf("%s%08x", prefix, next())
+}
+
+// EC2ID uses the shared snapshot counter for EC2 long resource IDs.
+func EC2ID(prefix string) string {
+	return EC2IDFromSequence(prefix, next())
+}
+
+// EC2IDFromSequence keeps AMI and EBS counters reproducible across snapshot restores.
+func EC2IDFromSequence[T int64 | uint64](prefix string, sequence T) string {
+	const suffixBytes = 8
+
+	sum := sha256.Sum256(fmt.Append(nil, prefix, sequence))
+
+	return fmt.Sprintf("%s0%x", prefix, sum[:suffixBytes])
 }
 
 // Character sets for AWS-shaped random identifiers.

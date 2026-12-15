@@ -665,7 +665,7 @@ func (m *Mock) launchInstances(ctx context.Context, cfg driver.InstanceConfig, c
 	hidden := m.visibility() == visibilityHidden
 
 	// One reservation groups every instance launched by this call (AWS r-xxxx).
-	reservationID := idgen.GenerateID(reservationPrefix)
+	reservationID := idgen.EC2ID(reservationPrefix)
 
 	// Resolve the target subnet once so the resolved subnet id, the VPC id, and
 	// the CIDR-scoped private-IP allocation all reuse a single lookup. An empty
@@ -689,7 +689,7 @@ func (m *Mock) launchInstances(ctx context.Context, cfg driver.InstanceConfig, c
 	created := make([]*instanceData, 0, count)
 
 	for i := 0; i < count; i++ {
-		id := idgen.GenerateID("i-")
+		id := idgen.EC2ID("i-")
 
 		tags := make(map[string]string, len(cfg.Tags))
 
@@ -831,7 +831,7 @@ func (m *Mock) materializeInstanceVolumes(cfg driver.InstanceConfig, instanceID 
 // createAttachedVolume stores a new EBS volume already in-use and attached to
 // instanceID at device, carrying the attachment-scoped DeleteOnTermination flag.
 func (m *Mock) createAttachedVolume(instanceID, device, volType string, size int, deleteOnTermination bool, az, now string) {
-	id := fmt.Sprintf("vol-%012d", m.volCounter.Add(1))
+	id := idgen.EC2IDFromSequence("vol-", m.volCounter.Add(1))
 
 	iops, throughput := ebsPerformanceDefaults(volType, size, 0, 0)
 
@@ -1703,7 +1703,7 @@ func ebsPerformanceDefaults(volType string, size, iops, throughput int) (resolve
 //
 //nolint:gocritic // hugeParam: interface method signature cannot be changed.
 func (m *Mock) CreateVolume(_ context.Context, cfg driver.VolumeConfig) (*driver.VolumeInfo, error) {
-	id := fmt.Sprintf("vol-%012d", m.volCounter.Add(1))
+	id := idgen.EC2IDFromSequence("vol-", m.volCounter.Add(1))
 
 	volType := cfg.VolumeType
 	if volType == "" {
@@ -1941,7 +1941,7 @@ func (m *Mock) CreateSnapshot(_ context.Context, cfg driver.SnapshotConfig) (*dr
 		return nil, cerrors.Newf(cerrors.NotFound, "volume %q not found", cfg.VolumeID)
 	}
 
-	id := fmt.Sprintf("snap-%012d", m.snapCounter.Add(1))
+	id := idgen.EC2IDFromSequence("snap-", m.snapCounter.Add(1))
 
 	snap := &driver.SnapshotInfo{
 		ID:          id,
@@ -2137,7 +2137,7 @@ func (m *Mock) createImage(
 		}
 	}
 
-	id := fmt.Sprintf("ami-%012d", m.amiCounter.Add(1))
+	id := idgen.EC2IDFromSequence("ami-", m.amiCounter.Add(1))
 	now := m.opts.Clock.Now().UTC().Format("2006-01-02T15:04:05Z")
 
 	bdms := applyImageBDMOverrides(
@@ -2214,7 +2214,7 @@ func (m *Mock) snapshotAttachedVolumes(instanceID, amiID, now string) []driver.I
 // snapshotForImage stores a completed snapshot of volumeID for the AMI being
 // created and returns its id.
 func (m *Mock) snapshotForImage(volumeID, amiID string, size int, encrypted bool, now string) string {
-	snapID := fmt.Sprintf("snap-%012d", m.snapCounter.Add(1))
+	snapID := idgen.EC2IDFromSequence("snap-", m.snapCounter.Add(1))
 	m.snapshots.Set(snapID, &driver.SnapshotInfo{
 		ID:          snapID,
 		VolumeID:    volumeID,
@@ -2352,7 +2352,7 @@ func (m *Mock) CopyImage(_ context.Context, input driver.CopyImageInput) (*drive
 		return nil, cerrors.Newf(cerrors.NotFound, "image %q not found", input.SourceImageID)
 	}
 
-	id := fmt.Sprintf("ami-%012d", m.amiCounter.Add(1))
+	id := idgen.EC2IDFromSequence("ami-", m.amiCounter.Add(1))
 
 	copyImg := *src
 	copyImg.ID = id
@@ -2509,7 +2509,7 @@ func (m *Mock) CopySnapshot(_ context.Context, in driver.CopySnapshotInput) (*dr
 		return nil, cerrors.Newf(cerrors.NotFound, "snapshot %q not found", in.SourceSnapshotID)
 	}
 
-	id := fmt.Sprintf("snap-%012d", m.snapCounter.Add(1))
+	id := idgen.EC2IDFromSequence("snap-", m.snapCounter.Add(1))
 
 	snap := &driver.SnapshotInfo{
 		ID: id,
@@ -2557,7 +2557,7 @@ func (m *Mock) RegisterImage(_ context.Context, in driver.RegisterImageInput) (*
 	}
 
 	img := &driver.ImageInfo{
-		ID:                  fmt.Sprintf("ami-%012d", m.amiCounter.Add(1)),
+		ID:                  idgen.EC2IDFromSequence("ami-", m.amiCounter.Add(1)),
 		Name:                in.Name,
 		State:               stateAvailable,
 		Description:         in.Description,

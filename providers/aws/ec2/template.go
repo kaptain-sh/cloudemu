@@ -38,7 +38,7 @@ func (m *Mock) CreateLaunchTemplate(
 	createdBy := idgen.AWSARN("iam", "", m.opts.AccountID, "root")
 
 	tmpl := &driver.LaunchTemplate{
-		ID:             idgen.GenerateID("lt-"),
+		ID:             idgen.EC2ID("lt-"),
 		Name:           cfg.Name,
 		Version:        1,
 		InstanceConfig: cfg.InstanceConfig,

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/stackshy/cloudemu/v2/config"
 	cerrors "github.com/stackshy/cloudemu/v2/errors"
 	"github.com/stackshy/cloudemu/v2/services/networking/driver"
@@ -64,7 +66,7 @@ func TestCreateVPC(t *testing.T) {
 				return
 			}
 
-			assertNotEmpty(t, info.ID)
+			assert.Regexp(t, `^vpc-0[0-9a-f]{16}$`, info.ID)
 			assertEqual(t, tc.cfg.CIDRBlock, info.CIDRBlock)
 			assertEqual(t, "available", info.State)
 		})
@@ -189,7 +191,7 @@ func TestCreateSubnet(t *testing.T) {
 				return
 			}
 
-			assertNotEmpty(t, info.ID)
+			assert.Regexp(t, `^subnet-0[0-9a-f]{16}$`, info.ID)
 			assertEqual(t, v.ID, info.VPCID)
 			assertEqual(t, "available", info.State)
 		})
@@ -274,7 +276,7 @@ func TestCreateSecurityGroup(t *testing.T) {
 				return
 			}
 
-			assertNotEmpty(t, info.ID)
+			assert.Regexp(t, `^sg-0[0-9a-f]{16}$`, info.ID)
 			assertEqual(t, "web-sg", info.Name)
 			assertEqual(t, v.ID, info.VPCID)
 		})

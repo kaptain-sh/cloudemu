@@ -332,7 +332,7 @@ var defaultSubnetAZs = []string{"us-east-1a", "us-east-1b", "us-east-1c"}
 // Called once from New(), before the Mock is handed to any caller, so no
 // locking is needed here: nothing else can observe the stores mid-seed.
 func (m *Mock) seedDefaultVPC() {
-	vpcID := idgen.GenerateID("vpc-")
+	vpcID := idgen.EC2ID("vpc-")
 
 	m.vpcs.Set(vpcID, &vpcData{
 		ID:               vpcID,
@@ -349,7 +349,7 @@ func (m *Mock) seedDefaultVPC() {
 	rtID := m.createMainRouteTable(vpcID, defaultVPCCIDR)
 
 	for i, cidr := range defaultSubnetCIDRs {
-		subID := idgen.GenerateID("subnet-")
+		subID := idgen.EC2ID("subnet-")
 		m.subnets.Set(subID, &subnetData{
 			ID:                  subID,
 			VPCID:               vpcID,
@@ -396,7 +396,7 @@ func (m *Mock) CreateVPC(_ context.Context, cfg driver.VPCConfig) (*driver.VPCIn
 		return nil, err
 	}
 
-	id := idgen.GenerateID("vpc-")
+	id := idgen.EC2ID("vpc-")
 	tags := copyTags(cfg.Tags)
 
 	v := &vpcData{
@@ -426,7 +426,7 @@ func (m *Mock) CreateVPC(_ context.Context, cfg driver.VPCConfig) (*driver.VPCIn
 // rule that permits all traffic between members of the group. The group cannot
 // be deleted directly and is removed when the VPC is deleted.
 func (m *Mock) createDefaultSecurityGroup(vpcID string) {
-	id := idgen.GenerateID("sg-")
+	id := idgen.EC2ID("sg-")
 
 	m.securityGroups.Set(id, &sgData{
 		ID:          id,
@@ -658,7 +658,7 @@ func (m *Mock) CreateSubnet(_ context.Context, cfg driver.SubnetConfig) (*driver
 			"%sThe CIDR '%s' is invalid", subnetRangeErrPrefix, cfg.CIDRBlock)
 	}
 
-	id := idgen.GenerateID("subnet-")
+	id := idgen.EC2ID("subnet-")
 	tags := copyTags(cfg.Tags)
 
 	s := &subnetData{
@@ -975,7 +975,7 @@ func (m *Mock) CreateSecurityGroup(_ context.Context, cfg driver.SecurityGroupCo
 		}
 	}
 
-	id := idgen.GenerateID("sg-")
+	id := idgen.EC2ID("sg-")
 	tags := copyTags(cfg.Tags)
 
 	sg := &sgData{

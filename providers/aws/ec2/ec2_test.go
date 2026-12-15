@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/stackshy/cloudemu/v2/config"
@@ -103,7 +104,7 @@ func TestRunInstances(t *testing.T) {
 				assertEqual(t, compute.StateRunning, inst.State)
 				assertEqual(t, "ami-12345", inst.ImageID)
 				assertEqual(t, "t2.micro", inst.InstanceType)
-				assertNotEmpty(t, inst.ID)
+				assert.Regexp(t, `^i-0[0-9a-f]{16}$`, inst.ID)
 				assertNotEmpty(t, inst.PrivateIP)
 			}
 		})
@@ -429,7 +430,7 @@ func TestCreateVolume(t *testing.T) {
 				return
 			}
 
-			assertNotEmpty(t, vol.ID)
+			assert.Regexp(t, `^vol-0[0-9a-f]{16}$`, vol.ID)
 			assertEqual(t, tc.cfg.Size, vol.Size)
 			assertEqual(t, "available", vol.State)
 			assertNotEmpty(t, vol.CreatedAt)
@@ -666,7 +667,7 @@ func TestCreateSnapshot(t *testing.T) {
 		})
 		requireNoError(t, err)
 
-		assertNotEmpty(t, snap.ID)
+		assert.Regexp(t, `^snap-0[0-9a-f]{16}$`, snap.ID)
 		assertEqual(t, vol.ID, snap.VolumeID)
 		assertEqual(t, "completed", snap.State)
 		assertEqual(t, "test snapshot", snap.Description)
@@ -761,7 +762,7 @@ func TestCreateImage(t *testing.T) {
 		})
 		requireNoError(t, err)
 
-		assertNotEmpty(t, img.ID)
+		assert.Regexp(t, `^ami-0[0-9a-f]{16}$`, img.ID)
 		assertEqual(t, "my-image", img.Name)
 		assertEqual(t, "available", img.State)
 		assertEqual(t, "test image", img.Description)
@@ -912,6 +913,7 @@ func TestRegisterImageStoresMappings(t *testing.T) {
 		}},
 	})
 	requireNoError(t, err)
+	assert.Regexp(t, `^ami-0[0-9a-f]{16}$`, img.ID)
 	assertEqual(t, "arm64", img.Architecture)
 	assertEqual(t, "/dev/xvda", img.RootDeviceName)
 	assertEqual(t, 1, len(img.BlockDeviceMappings))
