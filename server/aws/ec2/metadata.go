@@ -160,12 +160,13 @@ type networkInfoXML struct {
 }
 
 type instanceTypeInfoXML struct {
-	InstanceType      string           `xml:"instanceType"`
-	CurrentGeneration bool             `xml:"currentGeneration"`
-	VCPUInfo          vCPUInfoXML      `xml:"vCpuInfo"`
-	MemoryInfo        memoryInfoXML    `xml:"memoryInfo"`
-	ProcessorInfo     processorInfoXML `xml:"processorInfo"`
-	NetworkInfo       networkInfoXML   `xml:"networkInfo"`
+	InstanceType          string           `xml:"instanceType"`
+	CurrentGeneration     bool             `xml:"currentGeneration"`
+	SupportedUsageClasses []string         `xml:"supportedUsageClasses>item"`
+	VCPUInfo              vCPUInfoXML      `xml:"vCpuInfo"`
+	MemoryInfo            memoryInfoXML    `xml:"memoryInfo"`
+	ProcessorInfo         processorInfoXML `xml:"processorInfo"`
+	NetworkInfo           networkInfoXML   `xml:"networkInfo"`
 }
 
 type describeInstanceTypesResponseXML struct {
@@ -201,10 +202,11 @@ func (*Handler) describeInstanceTypes(w http.ResponseWriter, r *http.Request) {
 		}
 
 		out = append(out, instanceTypeInfoXML{
-			InstanceType:      name,
-			CurrentGeneration: true,
-			VCPUInfo:          vCPUInfoXML{DefaultVCpus: spec.vcpus},
-			MemoryInfo:        memoryInfoXML{SizeInMiB: spec.memoryMiB},
+			InstanceType:          name,
+			CurrentGeneration:     true,
+			SupportedUsageClasses: []string{fleetOnDemand, fleetSpot},
+			VCPUInfo:              vCPUInfoXML{DefaultVCpus: spec.vcpus},
+			MemoryInfo:            memoryInfoXML{SizeInMiB: spec.memoryMiB},
 			ProcessorInfo: processorInfoXML{
 				SupportedArchitectures:   []string{archX86},
 				SustainedClockSpeedInGhz: spec.clockGHz,
