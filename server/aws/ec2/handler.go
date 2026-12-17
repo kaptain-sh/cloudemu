@@ -40,6 +40,7 @@ const defaultAccountID = "000000000000"
 type Handler struct {
 	compute computedriver.Compute
 	vpc     netdriver.Networking
+	clock   config.Clock
 	// accountID is the configured owner account echoed as the ownerId on
 	// resources and embedded in ARNs, so EC2/VPC agree with the account id the
 	// rest of the AWS server (STS/IAM/SQS/...) reports. Defaults to
@@ -58,11 +59,12 @@ type Handler struct {
 // unchanged, and the wire server supplies the emulator clock and region.
 type Option func(*Handler)
 
-// WithClock drives Reserved Instance timelines and fleet client token expiry.
+// WithClock drives Spot quotes, Reserved Instance timelines and fleet client token expiry.
 func WithClock(clock config.Clock) Option {
 	return func(h *Handler) {
-		h.ri.clock = clockOrReal(clock)
-		h.fleets.clock = h.ri.clock
+		h.clock = clockOrReal(clock)
+		h.ri.clock = h.clock
+		h.fleets.clock = h.clock
 	}
 }
 
@@ -90,6 +92,7 @@ func New(c computedriver.Compute, v netdriver.Networking, accountID string, opts
 	h := &Handler{
 		compute:   c,
 		vpc:       v,
+		clock:     config.RealClock{},
 		accountID: accountID,
 		ri:        newRIStore("", nil),
 		fleets:    fleetCache{clock: config.RealClock{}, entries: make(map[string]*fleetRequest)},
@@ -327,6 +330,8 @@ func (h *Handler) routeSpot(w http.ResponseWriter, r *http.Request, action strin
 		h.cancelSpotInstanceRequests(w, r)
 	case "DescribeSpotInstanceRequests":
 		h.describeSpotInstanceRequests(w, r)
+	case "DescribeSpotPriceHistory":
+		h.describeSpotPriceHistory(w, r)
 	default:
 		return false
 	}
