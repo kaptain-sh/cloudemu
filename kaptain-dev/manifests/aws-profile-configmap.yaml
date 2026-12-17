@@ -8,7 +8,7 @@ metadata:
 data:
   config: |
     [default]
-    region = __REGION__
+    ec2_metadata_service_endpoint = http://kaptain-dev-imds.kaptain-system.svc:1338
     endpoint_url = http://kaptain-dev-cloudemu.kaptain-system.svc:4566
   credentials: |
     [default]
