@@ -86,6 +86,8 @@ up() {
   seed_resources
   apply_manifests bridge-deployment
   kubectl -n "$NAMESPACE" rollout status deployment/kaptain-dev-bridge --timeout=120s
+  apply_manifests imds
+  kubectl -n "$NAMESPACE" rollout status daemonset/kaptain-dev-imds --timeout=120s
   apply_manifests aws-profile-configmap
   echo "Ready in Kind cluster $CLUSTER. AWS profile: $NAMESPACE/kaptain-dev-aws-profile"
   echo "Fixture IDs and NodeConfig: $NAMESPACE/kaptain-dev-fixtures"
@@ -96,7 +98,7 @@ down() {
   kubectl -n "$NAMESPACE" delete deployment kaptain-dev-bridge --ignore-not-found --timeout=120s >/dev/null
   local owned=(-l "$OWNER" --ignore-not-found --timeout=120s)
   kubectl delete nodes "${owned[@]}" >/dev/null
-  kubectl -n "$NAMESPACE" delete deployment,job,pod,service,configmap,serviceaccount,role,rolebinding "${owned[@]}" >/dev/null
+  kubectl -n "$NAMESPACE" delete daemonset,deployment,job,pod,service,configmap,serviceaccount,role,rolebinding "${owned[@]}" >/dev/null
   kubectl delete clusterrole,clusterrolebinding "${owned[@]}" >/dev/null
   echo 'Development resources removed. Kind and shared KWOK remain available.'
 }

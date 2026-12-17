@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kaptain-dev-imds
+  namespace: kaptain-system
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+spec:
+  internalTrafficPolicy: Local
+  selector: {app: kaptain-dev-imds}
+  ports:
+    - name: imds
+      port: 1338
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kaptain-dev-imds
+  namespace: kaptain-system
+  labels: {kaptain.sh/dev-cluster: __CLUSTER__}
+spec:
+  selector:
+    matchLabels: {app: kaptain-dev-imds}
+  template:
+    metadata:
+      labels: {app: kaptain-dev-imds, kaptain.sh/dev-cluster: __CLUSTER__}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/os: linux}
+      # The bridge labels simulated KWOK nodes, which cannot run containers.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: kaptain.sh/dev-cluster, operator: DoesNotExist}
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: imds
+          image: public.ecr.aws/aws-ec2/amazon-ec2-metadata-mock:v1.13.0
+          args: [--imdsv2]
+          env:
+            - name: AEMM_METADATA_VALUES_PLACEMENT_REGION
+              value: "__REGION__"
+            - name: AEMM_METADATA_VALUES_PLACEMENT_AVAILABILITY_ZONE
+              value: "__REGION__a"
+            - name: AEMM_METADATA_VALUES_PLACEMENT_AVAILABILITY_ZONE_ID
+              value: "__REGION__-az1"
+            - name: AEMM_DYNAMIC_VALUES_INSTANCE_IDENTITY_DOCUMENT_REGION
+              value: "__REGION__"
+            - name: AEMM_DYNAMIC_VALUES_INSTANCE_IDENTITY_DOCUMENT_AVAILABILITYZONE
+              value: "__REGION__a"
+          ports: [{name: imds, containerPort: 1338}]
+          readinessProbe:
+            tcpSocket: {port: imds}
+            periodSeconds: 2
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 128Mi}
