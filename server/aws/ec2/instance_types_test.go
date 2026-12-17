@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	smithy "github.com/aws/smithy-go"
+	"github.com/stretchr/testify/require"
 )
 
 // TestDescribeInstanceTypesRejectsUnknown pins that an explicitly requested,
@@ -51,6 +52,10 @@ func TestDescribeInstanceTypesReportsProcessorAndNetwork(t *testing.T) {
 	}
 
 	it := out.InstanceTypes[0]
+	require.ElementsMatch(t, []ec2types.UsageClassType{
+		ec2types.UsageClassTypeOnDemand, ec2types.UsageClassTypeSpot,
+	}, it.SupportedUsageClasses)
+
 	if !aws.ToBool(it.CurrentGeneration) {
 		t.Error("currentGeneration = false, want true for t3.micro")
 	}
