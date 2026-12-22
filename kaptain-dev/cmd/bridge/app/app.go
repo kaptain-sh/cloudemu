@@ -12,6 +12,7 @@ import (
 	"k8s.io/klog/v2"
 
 	lab "github.com/kaptain-sh/cloudemu/kaptain-dev/pkg"
+	"github.com/kaptain-sh/cloudemu/kaptain-dev/pkg/backend/kwok"
 	"github.com/kaptain-sh/cloudemu/kaptain-dev/pkg/bridge"
 	awsprovider "github.com/kaptain-sh/cloudemu/kaptain-dev/pkg/provider/aws"
 )
@@ -54,9 +55,9 @@ func NewCommand() *cobra.Command {
 			return err
 		}
 		provider := awsprovider.NewProvider(config, o.Cluster, o.ClusterEndpoint, ca)
-		b := bridge.New(provider, kube, o.Cluster)
+		b := bridge.New(provider, kwok.New(kube, o.Cluster))
 		klog.InfoS("Starting EC2 to Node bridge", "cluster", o.Cluster, "endpoint", o.Endpoint)
-		return b.Run(cmd.Context(), o.Interval)
+		return b.Run(cmd.Context(), o.Interval, o.Interval)
 	}
 	return cmd
 }

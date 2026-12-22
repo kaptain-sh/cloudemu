@@ -1,7 +1,7 @@
 // Copyright 2026 The Kaptain Authors.
 // SPDX-License-Identifier: MIT
 
-package bridge
+package kwok
 
 import (
 	"context"
@@ -21,13 +21,12 @@ const (
 	kwokAnnotation         = "kwok.x-k8s.io/node"
 )
 
-func (b *Bridge) owned(node *corev1.Node) bool {
-	return b.provider.MatchesProviderID(node.Spec.ProviderID) &&
-		node.Labels[lab.OwnerLabel] == b.cluster &&
+func (b *Backend) owned(node *corev1.Node) bool {
+	return node.Labels[lab.OwnerLabel] == b.cluster &&
 		node.Annotations[kwokAnnotation] == "fake"
 }
 
-func (b *Bridge) ensureNode(ctx context.Context, desired, existing *corev1.Node) error {
+func (b *Backend) ensureNode(ctx context.Context, desired, existing *corev1.Node) error {
 	if existing == nil {
 		spec := desired.DeepCopy()
 		spec.Status = corev1.NodeStatus{}
@@ -61,7 +60,7 @@ func (b *Bridge) ensureNode(ctx context.Context, desired, existing *corev1.Node)
 	return b.updateStatus(ctx, existing, desired)
 }
 
-func (b *Bridge) updateStatus(ctx context.Context, existing, desired *corev1.Node) error {
+func (b *Backend) updateStatus(ctx context.Context, existing, desired *corev1.Node) error {
 	err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		node, err := b.kube.Nodes().Get(ctx, existing.Name, metav1.GetOptions{})
 		if err != nil {
@@ -130,7 +129,7 @@ func (b *Bridge) updateStatus(ctx context.Context, existing, desired *corev1.Nod
 	})
 }
 
-func (b *Bridge) deleteNode(ctx context.Context, node *corev1.Node) error {
+func (b *Backend) deleteNode(ctx context.Context, node *corev1.Node) error {
 	err := b.kube.Nodes().Delete(ctx, node.Name, metav1.DeleteOptions{
 		Preconditions: &metav1.Preconditions{UID: &node.UID, ResourceVersion: &node.ResourceVersion},
 	})
