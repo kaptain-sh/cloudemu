@@ -37,6 +37,35 @@ CRDs remain installed.
 
 ## Optional configuration
 
+### Standalone capacity test
+
+Use a dedicated Linux Kind cluster with a single control plane, a trusted node
+image, Go 1.25+ and an absolute `KUBECONFIG` path. The worker runs in a
+privileged Docker container.
+
+`--simulate-cpus` and `--simulate-memory-gib` set the capacity kubelet reports
+for scheduling. Docker limits each worker to 1536 MiB of memory and 128 MiB
+of additional swap by default. Use `--worker-memory-mib` and `--worker-swap-mib`
+to change those limits. Set `--worker-swap-mib=0` to disable swap.
+
+On a fresh Kind cluster, the host binary can join one tainted worker without
+Cloudemu or Kaptain. The example uses the pause image bundled with the Kubernetes v1.37 Kind node image
+and requests 80 CPUs and 600 GiB.
+
+```sh
+cluster=${KIND_CLUSTER_NAME:-kind}
+go run -C kaptain-dev -p 1 ./cmd/kind-worker --cluster "$cluster" --simulate-cpus 100 --simulate-memory-gib 800
+node="$cluster-worker-sim-100cpu-800gi"
+kubectl wait --for=condition=Ready "node/$node" --timeout=90s
+kubectl get node "$node" -o custom-columns='CPU:.status.capacity.cpu,MEMORY:.status.capacity.memory'
+kubectl apply -f kaptain-dev/tests/capacity-demo.yaml
+kubectl wait --for=condition=Ready pod/capacity-demo --timeout=60s
+kubectl get pod capacity-demo -o wide
+kubectl delete pod capacity-demo
+docker rm -fv "$node"
+kubectl delete node "$node"
+```
+
 ### AWS region
 
 The AWS profile directs API calls to Cloudemu. The SDK discovers the region
