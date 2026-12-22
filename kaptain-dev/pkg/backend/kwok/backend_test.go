@@ -1,7 +1,7 @@
 // Copyright 2026 The Kaptain Authors.
 // SPDX-License-Identifier: MIT
 
-package bridge
+package kwok
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 
 	lab "github.com/kaptain-sh/cloudemu/kaptain-dev/pkg"
+	"github.com/kaptain-sh/cloudemu/kaptain-dev/pkg/bridge"
 )
 
 type providerStub struct {
@@ -49,7 +50,7 @@ func TestNodeRegistrationRecoveryAndDeletion(t *testing.T) {
 		Spec: corev1.NodeSpec{ProviderID: "other:///worker"},
 	}
 	kube := fake.NewSimpleClientset(unrelated)
-	b := New(provider, kube.CoreV1(), "kind")
+	b := bridge.New(provider, New(kube.CoreV1(), "kind"))
 	if err := b.Reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +86,11 @@ func TestNodeRegistrationRecoveryAndDeletion(t *testing.T) {
 		t.Fatal("expected listing failure")
 	}
 	provider.err = nil
+	if err := b.Reconcile(ctx); err == nil {
+		t.Fatal("missing snapshot must not trigger cleanup")
+	}
 	provider.nodes = map[string]*corev1.Node{id: nil}
-	if err := New(provider, kube.CoreV1(), "kind").Reconcile(ctx); err != nil {
+	if err := bridge.New(provider, New(kube.CoreV1(), "kind")).Reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := kube.CoreV1().Nodes().Get(ctx, name, metav1.GetOptions{}); err != nil {
