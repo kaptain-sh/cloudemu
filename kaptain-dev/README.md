@@ -12,7 +12,10 @@ API server address and CA against the local Kind cluster before making changes.
 
 ## Start Cloudemu once
 
-Start the development environment from the Cloudemu repository root.
+Run the command from the Cloudemu repository root. By default, the controller
+runs in the foreground and starts privileged Kind workers on the Docker host.
+Use a dedicated Linux Kind cluster with a single control plane and a trusted
+node image. The host needs Go 1.25+, `flock` and Docker with `image save --platform`.
 
 ```sh
 ./kaptain-dev/dev.sh up
@@ -24,12 +27,15 @@ per cluster. [Stop the environment](#stop-the-environment) before switching.
 
 | Command | Backend | What runs |
 | --- | --- | --- |
-| `./kaptain-dev/dev.sh up` | KWOK (default) | Simulated Nodes and Pod status |
-| `./kaptain-dev/dev.sh up --kind-workers` | [Kind](#real-kind-workers) | Real kubelets and Pods in Docker workers |
+| `./kaptain-dev/dev.sh up` | [Kind](#real-kind-workers) (default) | Real kubelets and Pods in Docker workers |
+| `./kaptain-dev/dev.sh up --kwok` | KWOK | Simulated Nodes and Pod status |
 
-Both commands use the same bridge to read Cloudemu instances. A failed list
-skips reconciliation, and pending instances retain existing nodes. The KWOK
-backend runs in the cluster. The Kind backend runs on the Docker host.
+For Kind workers, leave the controller running and deploy Kaptain from a
+second terminal with the same cluster settings. The KWOK backend runs inside
+the cluster. Use `up --kwok` for the `TestAWSLifecycle` integration test.
+
+Both backends use the same bridge to read Cloudemu instances. A failed list
+skips reconciliation, and pending instances retain existing nodes.
 
 ## Deploy Kaptain
 
@@ -46,14 +52,14 @@ After Kaptain code changes, **rerun only this second command**.
 
 Remove test workloads first. The shutdown order depends on the node backend.
 
-- **KWOK** — Run `./hack/local-kind-dev.sh down` in Kaptain, then
-  `./kaptain-dev/dev.sh down` in Cloudemu.
 - **Kind workers** — Stop the foreground worker controller with Ctrl-C.
   Keep Kaptain running and run `./kaptain-dev/dev.sh down` in Cloudemu.
   It deletes managed Nodes, waits for Kaptain to finish draining them, and
   removes their Docker containers. If a finalizer still blocks a Node after
   two minutes, resolve the blocker and retry. Then run
   `./hack/local-kind-dev.sh down` in Kaptain.
+- **KWOK** — Run `./hack/local-kind-dev.sh down` in Kaptain, then
+  `./kaptain-dev/dev.sh down` in Cloudemu.
 
 Both paths preserve the Kind cluster, shared KWOK installation, Kaptain CRDs
 and standalone simulation workers.
@@ -62,17 +68,8 @@ and standalone simulation workers.
 
 ### Real Kind workers
 
-For tests that need running containers, use a dedicated, single-control-plane
-Kind cluster on Linux with a trusted node image. The host needs Go 1.25+,
-`flock`, and Docker with `image save --platform`. This mode starts privileged
-worker containers on the host. Keep the foreground process running and deploy
-Kaptain from a second terminal using the same cluster settings. Use an absolute
-`KUBECONFIG` path. For custom cluster names, match Kaptain's `clusterName`
-and the AWSNodeTemplate discovery tags to `KIND_CLUSTER_NAME`.
-
-```sh
-./kaptain-dev/dev.sh up --kind-workers
-```
+Use an absolute `KUBECONFIG` path. For custom cluster names, match Kaptain's
+`clusterName` and the AWSNodeTemplate discovery tags to `KIND_CLUSTER_NAME`.
 
 For each Kaptain EC2 launch, the host controller joins a worker with the
 instance's provider ID, labels and taints. Set `KIND_MAX_WORKERS` to raise
