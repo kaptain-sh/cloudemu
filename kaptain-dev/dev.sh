@@ -7,12 +7,21 @@ CLUSTER="${KIND_CLUSTER_NAME:-kind}"
 REGION="${AWS_REGION:-us-east-1}"
 NAMESPACE=kaptain-system
 OWNER="kaptain.sh/dev-cluster=$CLUSTER"
-WORKERS=kwok
-if [[ $# == 2 && "${1:-}" == up && "${2:-}" == --kind-workers ]]; then
-  WORKERS=kind
-elif (( $# > 1 )); then
-  echo 'Usage: kaptain-dev/dev.sh up [--kind-workers]|down' >&2
+WORKERS=kind
+
+usage() {
+  echo 'Usage: kaptain-dev/dev.sh up [--kwok] | down' >&2
   exit 2
+}
+
+if [[ $# == 2 && "$1" == up ]]; then
+  case "$2" in
+    --kwok) WORKERS=kwok ;;
+    --kind-workers) ;; # Keep the original explicit Kind command working.
+    *) usage ;;
+  esac
+elif (( $# > 1 )); then
+  usage
 fi
 
 # These values are interpolated into manifests and label selectors.
@@ -146,6 +155,7 @@ check_backend() {
   local current bridge
   current=$(kubectl -n "$NAMESPACE" get configmap kaptain-dev-cluster --ignore-not-found -o jsonpath='{.data.nodeBackend}')
   if [[ "$1" == down ]]; then
+    # Clusters created before nodeBackend was recorded used KWOK.
     WORKERS=${current:-kwok}
   elif [[ -n "$current" && "$current" != "$WORKERS" ]]; then
     echo "This cluster uses $current. Stop it with dev.sh down before switching to $WORKERS." >&2
@@ -216,5 +226,5 @@ case "${1:-}" in
     check_backend "$1"
     if [[ "$1" == up ]]; then up; else down; fi
     ;;
-  *) echo 'Usage: kaptain-dev/dev.sh up [--kind-workers]|down' >&2; exit 2 ;;
+  *) usage ;;
 esac
